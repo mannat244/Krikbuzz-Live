@@ -138,6 +138,79 @@ describe('useMatchStream', () => {
     expect(result.current.scoreboard.runs).toBe(1);
   });
 
+  it('filters multi-cycle REST balls strictly to activeCycle while keeping lastSeq monotonic', async () => {
+    const cycle1Balls = Array.from({ length: 10 }, (_, i) => ({
+      ...BALL_1,
+      seq: i + 1,
+      id: `c1-b${i + 1}`,
+      cycleNumber: 1,
+      innings: 2,
+      over: Math.floor(i / 6) + 1,
+      ballInOver: (i % 6) + 1,
+      batRuns: 4,
+      totalRuns: 4,
+      isWicket: i >= 6,
+    }));
+
+    const cycle2Balls = Array.from({ length: 3 }, (_, i) => ({
+      ...BALL_1,
+      seq: 11 + i,
+      id: `c2-b${i + 1}`,
+      cycleNumber: 2,
+      innings: 1,
+      over: 1,
+      ballInOver: i + 1,
+      batRuns: 2,
+      totalRuns: 2,
+      isWicket: false,
+    }));
+
+    const cycle2Match = {
+      ...DEMO_MATCH,
+      cycleNumber: 2,
+      currentInnings: 1,
+      targetRuns: null,
+      lastSeq: 13,
+      status: 'live',
+    };
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url) => {
+        const path = String(url);
+        const mkRes = (data) => ({
+          ok: true,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: async () => data,
+        });
+        if (path.endsWith('/api/matches')) return mkRes({ matches: [cycle2Match] });
+        if (path.includes('/balls')) return mkRes({ balls: [...cycle1Balls, ...cycle2Balls] });
+        if (path.includes('/chat')) return mkRes({ messages: [] });
+        if (path.includes('/leaderboard')) return mkRes({ leaderboard: [] });
+        if (path.includes('/summaries')) return mkRes({ summaries: [] });
+        return mkRes({});
+      })
+    );
+
+    const { result } = renderHook(() => useMatchStream({ matchId: 'demo' }));
+
+    await waitFor(() => expect(MockWebSocket.instances.length).toBe(1));
+    const ws = MockWebSocket.instances[0];
+
+    // Monotonic lastSeq stays 13 across both cycles
+    expect(ws.url).toContain('since=13');
+
+    // Displayed feed contains ONLY the 3 Cycle 2 balls
+    expect(result.current.balls.map((b) => b.seq)).toEqual([11, 12, 13]);
+
+    // Scoreboard reflects Cycle 2 Innings 1 (6/0 in 0.3), NOT Cycle 1 finished Innings 2
+    expect(result.current.scoreboard.activeInnings).toBe(1);
+    expect(result.current.scoreboard.runs).toBe(6);
+    expect(result.current.scoreboard.wickets).toBe(0);
+    expect(result.current.scoreboard.targetRuns).toBeNull();
+    expect(result.current.scoreboard.nextPredictableOver).toBe(2);
+  });
+
   it('falls back to cached offline scorecard when network fetch fails', async () => {
     saveSnapshot('demo', {
       match: DEMO_MATCH,

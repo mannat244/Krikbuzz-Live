@@ -53,10 +53,35 @@ const askSchema = z.object({
     .max(400, { error: 'Question must be at most 400 characters' }),
 });
 
+const commentarySettingSchema = z.object({
+  enabled: z.boolean({ error: 'enabled must be a boolean' }),
+});
+
 router.get('/', async (_req, res) => {
   const matches = await listMatches();
   res.status(200).json({ matches });
 });
+
+router.get('/settings/commentary', (req, res) => {
+  const aiMatchService = req.app.locals.aiMatchService;
+  const enabled = aiMatchService ? aiMatchService.isCommentaryEnabled() : true;
+  res.status(200).json({ enabled });
+});
+
+router.post(
+  '/settings/commentary',
+  requireAuth,
+  requireAdmin,
+  validateBody(commentarySettingSchema),
+  (req, res) => {
+    const aiMatchService = req.app.locals.aiMatchService;
+    if (!aiMatchService) {
+      throw new AppError('AI service is not initialized', 503, 'AI_UNAVAILABLE');
+    }
+    const enabled = aiMatchService.setCommentaryEnabled(req.body.enabled);
+    res.status(200).json({ enabled });
+  }
+);
 
 router.get('/:id/balls', async (req, res) => {
   const matchId = req.params.id;

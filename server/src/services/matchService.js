@@ -59,6 +59,7 @@ export async function listMatches() {
       bowlingTeam: match.bowlingTeam,
       targetRuns: match.targetRuns,
       lastSeq: match.lastSeq,
+      cycleNumber: match.cycleNumber,
       scoreboard,
       inningsSummaries,
     };

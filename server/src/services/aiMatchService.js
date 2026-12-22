@@ -77,9 +77,25 @@ function buildFallbackSummary(inningsFact) {
  * Create AI match services (M6a non-blocking commentary, M6b grounded Ask the Match, G2 innings summary).
  * @param {{ llmService: object, eventBus?: object }} options
  */
-export function createAiMatchService({ llmService, eventBus }) {
+export function createAiMatchService({
+  llmService,
+  eventBus,
+  initialCommentaryEnabled = env.AI_COMMENTARY_ENABLED,
+}) {
+  let commentaryEnabled = Boolean(initialCommentaryEnabled);
+
+  function isCommentaryEnabled() {
+    return commentaryEnabled;
+  }
+
+  function setCommentaryEnabled(enabled) {
+    commentaryEnabled = Boolean(enabled);
+    return commentaryEnabled;
+  }
+
   /**
    * M6a: Generate 1-line AI commentary for a single ball without blocking ball broadcast.
+   * When commentaryEnabled is false, uses the instant zero-token deterministic fallback.
    */
   async function generateBallCommentaryAsync(ball) {
     const ballData = {
@@ -98,23 +114,25 @@ export function createAiMatchService({ llmService, eventBus }) {
       dismissedPlayer: ball.dismissedPlayer ?? null,
     };
 
-    const systemPrompt =
-      'Write exactly ONE vivid, concise cricket commentary sentence (under 140 characters) grounded strictly in the provided ball JSON. Do not invent match totals, milestones, shot locations, or facts not in the JSON. No quotes, no newlines.';
-    const userPrompt = `BALL_DATA: ${JSON.stringify(ballData)}`;
-
     let commentary = '';
-    try {
-      const raw = await llmService.generateText({
-        systemPrompt,
-        userPrompt,
-        temperature: 0.4,
-        maxTokens: 90,
-        purpose: 'commentary',
-        model: env.LLM_COMMENTARY_MODEL,
-      });
-      commentary = sanitizeCommentary(raw);
-    } catch (err) {
-      console.warn(`[aiCommentary] Fallback for seq=${ball.seq}: ${err.message}`);
+    if (commentaryEnabled) {
+      const systemPrompt =
+        'Write exactly ONE vivid, concise cricket commentary sentence (under 140 characters) grounded strictly in the provided ball JSON. Do not invent match totals, milestones, shot locations, or facts not in the JSON. No quotes, no newlines.';
+      const userPrompt = `BALL_DATA: ${JSON.stringify(ballData)}`;
+
+      try {
+        const raw = await llmService.generateText({
+          systemPrompt,
+          userPrompt,
+          temperature: 0.4,
+          maxTokens: 90,
+          purpose: 'commentary',
+          model: env.LLM_COMMENTARY_MODEL,
+        });
+        commentary = sanitizeCommentary(raw);
+      } catch (err) {
+        console.warn(`[aiCommentary] Fallback for seq=${ball.seq}: ${err.message}`);
+      }
     }
 
     if (!commentary) {
@@ -362,6 +380,8 @@ export function createAiMatchService({ llmService, eventBus }) {
   }
 
   return {
+    isCommentaryEnabled,
+    setCommentaryEnabled,
     generateBallCommentaryAsync,
     askTheMatch,
     generateInningsSummaryAsync,

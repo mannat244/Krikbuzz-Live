@@ -124,4 +124,10 @@ export const api = {
       method: 'POST',
       body: data,
     }),
+  getCommentarySetting: () => apiRequest('/api/matches/settings/commentary'),
+  setCommentarySetting: (enabled) =>
+    apiRequest('/api/matches/settings/commentary', {
+      method: 'POST',
+      body: { enabled },
+    }),
 };

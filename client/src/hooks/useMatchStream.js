@@ -8,12 +8,28 @@ import { computeClientScoreboard } from '../utils/scoreboard.js';
  * Single source of truth for live match data, WebSocket gapless reconnect,
  * cycle rollover, offline cache hydration, chat, leaderboard, and innings summaries.
  */
+function resolveActiveCycle(targetMatch, allBalls = []) {
+  const maxBallCycle =
+    allBalls.length > 0 ? Math.max(...allBalls.map((b) => b.cycleNumber ?? 1)) : 1;
+  return Math.max(targetMatch?.cycleNumber ?? 1, maxBallCycle);
+}
+
+function filterActiveCycleBalls(allBalls = [], activeCycle = 1) {
+  return allBalls.filter((b) => (b.cycleNumber ?? activeCycle) === activeCycle);
+}
+
 export function useMatchStream({ matchId = 'demo', user = null, onLiveWicket } = {}) {
   const cached = useMemo(() => loadSnapshot(matchId), [matchId]);
+  const initialCycle = useMemo(
+    () => resolveActiveCycle(cached?.match, cached?.balls || []),
+    [cached]
+  );
 
   const [matches, setMatches] = useState(() => (cached?.match ? [cached.match] : []));
   const [match, setMatch] = useState(() => cached?.match || null);
-  const [balls, setBalls] = useState(() => cached?.balls || []);
+  const [balls, setBalls] = useState(() =>
+    filterActiveCycleBalls(cached?.balls || [], initialCycle)
+  );
   const [chatMessages, setChatMessages] = useState([]);
   const [leaderboard, setLeaderboard] = useState(() => cached?.leaderboard || []);
   const [summaries, setSummaries] = useState(() => cached?.summaries || []);
@@ -25,7 +41,7 @@ export function useMatchStream({ matchId = 'demo', user = null, onLiveWicket } =
   const [lastEventFlash, setLastEventFlash] = useState(null); // { key, kind: 'wicket'|'four'|'six' }
 
   const lastSeqRef = useRef(cached?.lastSeq || 0);
-  const cycleNumberRef = useRef(cached?.match?.cycleNumber || 1);
+  const cycleNumberRef = useRef(initialCycle);
   const hydratedRef = useRef(false);
   const wsClientRef = useRef(null);
   const onLiveWicketRef = useRef(onLiveWicket);
@@ -80,15 +96,12 @@ export function useMatchStream({ matchId = 'demo', user = null, onLiveWicket } =
       setMatch(activeMatch);
 
       const allBalls = ballsRes?.balls || [];
-      const currentCycle =
-        allBalls.length > 0
-          ? Math.max(...allBalls.map((b) => b.cycleNumber || 1))
-          : activeMatch?.cycleNumber || 1;
-      cycleNumberRef.current = currentCycle;
-
-      const cycleBalls = allBalls.filter((b) => (b.cycleNumber || 1) === currentCycle);
       const maxSeq = allBalls.reduce((max, b) => Math.max(max, b.seq || 0), 0);
       lastSeqRef.current = Math.max(lastSeqRef.current, maxSeq, activeMatch?.lastSeq || 0);
+
+      const activeCycle = resolveActiveCycle(activeMatch, allBalls);
+      cycleNumberRef.current = activeCycle;
+      const cycleBalls = filterActiveCycleBalls(allBalls, activeCycle);
 
       setBalls(cycleBalls);
       setChatMessages(chatRes?.messages || []);
@@ -107,12 +120,18 @@ export function useMatchStream({ matchId = 'demo', user = null, onLiveWicket } =
     } catch (err) {
       const fallback = loadSnapshot(matchId);
       if (fallback) {
+        const fallbackBalls = fallback.balls || [];
+        const fallbackMaxSeq = fallbackBalls.reduce((max, b) => Math.max(max, b.seq || 0), 0);
+        lastSeqRef.current = Math.max(fallback.lastSeq || 0, fallbackMaxSeq);
+
+        const fallbackCycle = resolveActiveCycle(fallback.match, fallbackBalls);
+        cycleNumberRef.current = fallbackCycle;
+
         setMatch(fallback.match || null);
-        setBalls(fallback.balls || []);
+        setBalls(filterActiveCycleBalls(fallbackBalls, fallbackCycle));
         setLeaderboard(fallback.leaderboard || []);
         setSummaries(fallback.summaries || []);
         setLastSyncedAt(fallback.savedAt || null);
-        lastSeqRef.current = fallback.lastSeq || 0;
         setStatus('offline');
         setError(null);
       } else {
@@ -130,28 +149,44 @@ export function useMatchStream({ matchId = 'demo', user = null, onLiveWicket } =
 
       if (msg.type === 'ball') {
         const incomingSeq = msg.seq ?? 0;
-        const incomingCycle = msg.cycleNumber || 1;
+        const incomingCycle = msg.cycleNumber ?? cycleNumberRef.current;
 
-        setBalls((prev) => {
-          // Handle demo cycle rollover cleanly while keeping lastSeqRef monotonic.
-          if (incomingCycle > cycleNumberRef.current) {
-            cycleNumberRef.current = incomingCycle;
-            setSummaries([]);
-            lastSeqRef.current = Math.max(lastSeqRef.current, incomingSeq);
-            const nextBalls = [msg];
-            persistSnapshot(match, nextBalls, [], leaderboard);
+        // Always advance monotonic lastSeq regardless of cycle filtering.
+        lastSeqRef.current = Math.max(lastSeqRef.current, incomingSeq);
+
+        // Ignore stale replayed balls from earlier cycles for UI display.
+        if (incomingCycle < cycleNumberRef.current) {
+          return;
+        }
+
+        if (incomingCycle > cycleNumberRef.current) {
+          cycleNumberRef.current = incomingCycle;
+          setSummaries([]);
+          const rolledMatch = match
+            ? {
+                ...match,
+                cycleNumber: incomingCycle,
+                currentInnings: 1,
+                targetRuns: null,
+                status: 'live',
+              }
+            : null;
+          if (rolledMatch) setMatch(rolledMatch);
+          setBalls([msg]);
+          persistSnapshot(rolledMatch || match, [msg], [], leaderboard);
+        } else {
+          setBalls((prev) => {
+            if (prev.some((b) => b.seq === incomingSeq)) {
+              return prev;
+            }
+            const nextBalls = filterActiveCycleBalls(
+              [...prev, msg].sort((a, b) => a.seq - b.seq),
+              cycleNumberRef.current
+            );
+            persistSnapshot(match, nextBalls, summaries, leaderboard);
             return nextBalls;
-          }
-
-          if (prev.some((b) => b.seq === incomingSeq)) {
-            return prev;
-          }
-
-          lastSeqRef.current = Math.max(lastSeqRef.current, incomingSeq);
-          const nextBalls = [...prev, msg].sort((a, b) => a.seq - b.seq);
-          persistSnapshot(match, nextBalls, summaries, leaderboard);
-          return nextBalls;
-        });
+          });
+        }
 
         // Subtle scoreboard hairline flash for boundaries and wickets
         if (msg.isWicket) {

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Sparkles } from 'lucide-react';
 import { api } from '../services/apiClient.js';
 
 const ACTIONS = [
@@ -13,8 +14,28 @@ const ACTIONS = [
 export function AdminSimulateBar({ matchId, user, onAfterReset }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
+  const [aiCommEnabled, setAiCommEnabled] = useState(true);
+  const [togglingAi, setTogglingAi] = useState(false);
 
-  if (user?.role !== 'admin') return null;
+  const isAdmin = user?.role === 'admin';
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    let active = true;
+    api
+      .getCommentarySetting()
+      .then((res) => {
+        if (active && typeof res?.enabled === 'boolean') {
+          setAiCommEnabled(res.enabled);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isAdmin]);
+
+  if (!isAdmin) return null;
 
   async function trigger(action) {
     if (busy) return;
@@ -30,6 +51,22 @@ export function AdminSimulateBar({ matchId, user, onAfterReset }) {
       setNote(err.message || 'Simulate failed');
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleToggleAiCommentary() {
+    if (togglingAi) return;
+    setTogglingAi(true);
+    setNote('');
+    try {
+      const next = !aiCommEnabled;
+      const res = await api.setCommentarySetting(next);
+      setAiCommEnabled(Boolean(res?.enabled));
+      setNote(res?.enabled ? 'AI commentary ON' : 'AI commentary OFF (tokens saved)');
+    } catch (err) {
+      setNote(err.message || 'Toggle failed');
+    } finally {
+      setTogglingAi(false);
     }
   }
 
@@ -58,6 +95,23 @@ export function AdminSimulateBar({ matchId, user, onAfterReset }) {
             {action.label}
           </button>
         ))}
+
+        <button
+          type="button"
+          disabled={togglingAi}
+          onClick={handleToggleAiCommentary}
+          aria-pressed={aiCommEnabled}
+          title="Toggle LLM calls for ball-by-ball commentary (Ask & Chat moderation stay active)"
+          className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors disabled:opacity-50 ${
+            aiCommEnabled
+              ? 'border-[#A7F3D0] bg-[#ECFDF5] text-[#047857] hover:bg-[#D1FAE5]'
+              : 'border-[#CBD5E1] bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]'
+          }`}
+        >
+          <Sparkles className="h-3 w-3" aria-hidden="true" />
+          AI Comm: {aiCommEnabled ? 'ON' : 'OFF'}
+        </button>
+
         {note && <span className="ml-auto text-[11px] font-medium text-[#475569]">{note}</span>}
       </div>
     </div>

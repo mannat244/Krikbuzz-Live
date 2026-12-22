@@ -181,7 +181,19 @@ export function computeClientScoreboard(balls = [], match = {}) {
   const oversPerInnings = match?.oversPerInnings ?? 20;
   const status = match?.status ?? 'live';
 
-  const sorted = [...balls].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
+  // Defensively filter balls to the active cycle when cycleNumber is present.
+  const ballCycles = balls
+    .map((b) => (typeof b?.cycleNumber === 'number' ? b.cycleNumber : null))
+    .filter((c) => c !== null);
+  const activeCycle = Math.max(
+    typeof match?.cycleNumber === 'number' ? match.cycleNumber : 1,
+    ballCycles.length > 0 ? Math.max(...ballCycles) : 1
+  );
+  const activeCycleBalls = balls.filter(
+    (b) => typeof b?.cycleNumber !== 'number' || b.cycleNumber === activeCycle
+  );
+
+  const sorted = [...activeCycleBalls].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
   const inn1Balls = sorted.filter((b) => (b.innings ?? 1) === 1);
   const inn2Balls = sorted.filter((b) => b.innings === 2);
 
@@ -195,7 +207,9 @@ export function computeClientScoreboard(balls = [], match = {}) {
     status,
   });
 
-  const derivedTarget = match?.targetRuns ?? (hasInn2 ? inn1.runs + 1 : null);
+  // Only show targetRuns in Innings 2 of the active cycle; force null in Innings 1.
+  const derivedTarget =
+    activeInnings === 2 ? (match?.targetRuns ?? inn1.runs + 1) : null;
   const inn2 = hasInn2
     ? summarizeInnings(inn2Balls, {
         innings: 2,
@@ -213,6 +227,7 @@ export function computeClientScoreboard(balls = [], match = {}) {
   return {
     ...active,
     activeInnings,
+    targetRuns: activeInnings === 2 ? active.targetRuns : null,
     battingTeam,
     bowlingTeam,
     lastSeq: lastBall?.seq ?? match?.lastSeq ?? 0,
