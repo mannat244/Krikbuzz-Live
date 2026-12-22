@@ -111,6 +111,7 @@ export default function App() {
   );
 
   const openAuth = useCallback(() => setAuthOpen(true), []);
+  const closeAuth = useCallback(() => setAuthOpen(false), []);
 
   return (
     <div className="min-h-screen bg-[#F5F6F3] text-[#18221F]">
@@ -336,7 +337,7 @@ export default function App() {
         </div>
       </main>
 
-      <AuthModal isOpen={authOpen} onClose={() => setAuthOpen(false)} />
+      <AuthModal isOpen={authOpen} onClose={closeAuth} />
       <WicketToast ball={wicketToast} onDismiss={() => setWicketToast(null)} />
     </div>
   );

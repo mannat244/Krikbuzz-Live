@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App.jsx';
+import { AuthModal } from '../src/components/AuthModal.jsx';
 import { AuthProvider } from '../src/hooks/useAuth.jsx';
 
 class FakeWebSocket {
@@ -230,5 +231,36 @@ describe('App UI, keyboard accessibility, chat errors, and Ask + Voice', () => {
       expect(screen.getByText('Virat Kohli is the top scorer with 4 runs.')).toBeInTheDocument()
     );
     expect(screen.getByText('Grounded in match data')).toBeInTheDocument();
+  });
+
+  it('AuthModal keeps focus in the password input even when parent re-renders with a new onClose', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <AuthProvider>
+        <AuthModal isOpen={true} onClose={() => {}} />
+      </AuthProvider>
+    );
+
+    const emailInput = screen.getByLabelText('Email');
+    const passwordInput = screen.getByLabelText('Password');
+
+    await user.type(emailInput, 'fan@krikbuzz.local');
+    await user.click(passwordInput);
+    await user.type(passwordInput, 'sec');
+
+    // Simulate a live ball arrival triggering a parent re-render with a fresh inline onClose
+    rerender(
+      <AuthProvider>
+        <AuthModal isOpen={true} onClose={() => {}} />
+      </AuthProvider>
+    );
+
+    // Wait longer than AuthModal's 30ms initial focus timer
+    await new Promise((r) => setTimeout(r, 80));
+    await user.type(passwordInput, 'ret123');
+
+    expect(passwordInput).toHaveFocus();
+    expect(emailInput).toHaveValue('fan@krikbuzz.local');
+    expect(passwordInput).toHaveValue('secret123');
   });
 });

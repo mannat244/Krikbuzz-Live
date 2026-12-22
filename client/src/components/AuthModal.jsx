@@ -11,6 +11,8 @@ export function AuthModal({ isOpen, onClose }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const emailRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -19,7 +21,7 @@ export function AuthModal({ isOpen, onClose }) {
 
     function handleKeyDown(e) {
       if (e.key === 'Escape') {
-        onClose?.();
+        onCloseRef.current?.();
       }
     }
     window.addEventListener('keydown', handleKeyDown);
@@ -27,7 +29,7 @@ export function AuthModal({ isOpen, onClose }) {
       clearTimeout(focusTimer);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
