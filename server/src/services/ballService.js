@@ -305,6 +305,10 @@ export async function recordBall(matchId, deliveryInput, { eventBus } = {}) {
     matchId,
     ball: serializedBall,
     scoreboard: txResult.scoreboard,
+    match: txResult.match,
+    inningsEnded:
+      txResult.match.currentInnings !== txResult.ball.innings ||
+      txResult.match.status === 'completed',
   });
 
   return {

@@ -67,6 +67,10 @@ export function createEventBus({ redisUrl = '' } = {}) {
         return true;
       },
 
+      getRedisClient() {
+        return null;
+      },
+
       async close() {
         emitter.removeAllListeners();
         listeners.clear();
@@ -163,6 +167,10 @@ export function createEventBus({ redisUrl = '' } = {}) {
       } catch {
         // Ignore errors during shutdown lease release.
       }
+    },
+
+    getRedisClient() {
+      return pubClient;
     },
 
     async close() {

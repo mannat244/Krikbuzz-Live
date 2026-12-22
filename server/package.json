@@ -10,6 +10,7 @@
     "db:push": "npx prisma db push",
     "db:seed": "node prisma/seed.js",
     "verify:g1": "node scripts/verify-two-instances.js",
+    "verify:ai": "node scripts/verify-ai.js",
     "test": "vitest run"
   },
   "engines": {

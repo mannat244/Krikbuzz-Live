@@ -21,6 +21,9 @@ async function start() {
 
   console.log(`EventBus mode: ${context.eventBus.getMode()}`);
   console.log(
+    `LLM provider: ${context.llmService.getProvider()} (model: ${context.llmService.getModel()})`
+  );
+  console.log(
     `Demo simulator: ${env.SIMULATOR_ENABLED ? `enabled (${env.SIMULATOR_INTERVAL_MS}ms)` : 'disabled'}`
   );
   console.log(`Krikbuzz Live server listening on http://localhost:${env.PORT}`);

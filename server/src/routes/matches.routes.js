@@ -3,7 +3,13 @@ import { z } from 'zod';
 import { requireAdmin, requireAuth } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { getBallsSince, requireMatch } from '../services/ballService.js';
+import { getRecentChatMessages, postChatMessage } from '../services/chatService.js';
 import { listMatches } from '../services/matchService.js';
+import {
+  getLeaderboard,
+  getUserPredictions,
+  submitPrediction,
+} from '../services/predictionService.js';
 import { AppError } from '../utils/errors.js';
 
 const router = Router();
@@ -22,6 +28,30 @@ const simulateSchema = z
   })
   .optional()
   .default({});
+
+const predictionSchema = z.object({
+  innings: z.coerce.number().int().min(1, { error: 'Innings must be 1 or 2' }).max(2, { error: 'Innings must be 1 or 2' }),
+  over: z.coerce.number().int().min(1, { error: 'Over must be at least 1' }),
+  bucket: z.enum(['0-5', '6-10', '11+'], {
+    error: 'Bucket must be one of: "0-5", "6-10", "11+"',
+  }),
+});
+
+const chatSchema = z.object({
+  text: z
+    .string({ error: 'Message text is required' })
+    .trim()
+    .min(1, { error: 'Message text cannot be empty' })
+    .max(300, { error: 'Message text must be at most 300 characters' }),
+});
+
+const askSchema = z.object({
+  question: z
+    .string({ error: 'Question is required' })
+    .trim()
+    .min(2, { error: 'Question must be at least 2 characters' })
+    .max(400, { error: 'Question must be at most 400 characters' }),
+});
 
 router.get('/', async (_req, res) => {
   const matches = await listMatches();
@@ -114,5 +144,101 @@ router.post(
     });
   }
 );
+
+// --- M4: Predictions & Live Leaderboard ---
+
+router.post(
+  '/:id/predictions',
+  requireAuth,
+  validateBody(predictionSchema),
+  async (req, res) => {
+    const prediction = await submitPrediction(req.params.id, req.user.id, req.body);
+    res.status(201).json({ prediction });
+  }
+);
+
+router.get('/:id/predictions/me', requireAuth, async (req, res) => {
+  const predictions = await getUserPredictions(req.params.id, req.user.id);
+  res.status(200).json({ predictions });
+});
+
+router.get('/:id/leaderboard', async (req, res) => {
+  const matchId = req.params.id;
+  const leaderboard = await getLeaderboard(matchId);
+  res.status(200).json({ matchId, leaderboard });
+});
+
+// --- M5: Fan Chat, Rate Limiting & AI Moderation ---
+
+router.get('/:id/chat', async (req, res) => {
+  const rawLimit = req.query.limit;
+  const limit =
+    typeof rawLimit === 'string' && /^\d+$/.test(rawLimit.trim())
+      ? Number(rawLimit.trim())
+      : 50;
+  const messages = await getRecentChatMessages(req.params.id, limit);
+  res.status(200).json({ messages });
+});
+
+router.post(
+  '/:id/chat',
+  requireAuth,
+  validateBody(chatSchema),
+  async (req, res) => {
+    const { eventBus, rateLimiter, moderationService } = req.app.locals;
+    if (!rateLimiter || !moderationService) {
+      throw new AppError('Chat services are not initialized', 503, 'CHAT_UNAVAILABLE');
+    }
+
+    try {
+      const message = await postChatMessage(req.params.id, req.user, req.body.text, {
+        eventBus,
+        rateLimiter,
+        moderationService,
+      });
+      res.status(201).json({ message });
+    } catch (err) {
+      if (err instanceof AppError && err.statusCode === 429 && err.details?.retryAfterSeconds) {
+        res.set('Retry-After', String(err.details.retryAfterSeconds));
+      }
+      if (err instanceof AppError && err.statusCode === 422 && err.details?.reason) {
+        res.status(422).json({
+          error: err.message,
+          code: err.code,
+          reason: err.details.reason,
+        });
+        return;
+      }
+      throw err;
+    }
+  }
+);
+
+// --- M6b: Grounded Ask the Match ---
+
+router.post('/:id/ask', validateBody(askSchema), async (req, res) => {
+  const aiMatchService = req.app.locals.aiMatchService;
+  if (!aiMatchService) {
+    throw new AppError('AI service is not initialized', 503, 'AI_UNAVAILABLE');
+  }
+
+  const result = await aiMatchService.askTheMatch(req.params.id, req.body.question);
+  res.status(200).json(result);
+});
+
+// --- G2: AI Innings Summaries ---
+
+router.get('/:id/summaries', async (req, res) => {
+  const aiMatchService = req.app.locals.aiMatchService;
+  if (!aiMatchService) {
+    throw new AppError('AI service is not initialized', 503, 'AI_UNAVAILABLE');
+  }
+
+  const summaries = await aiMatchService.getMatchSummaries(req.params.id);
+  if (summaries === null) {
+    throw new AppError(`Match not found: ${req.params.id}`, 404, 'MATCH_NOT_FOUND');
+  }
+  res.status(200).json({ summaries });
+});
 
 export default router;

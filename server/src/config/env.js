@@ -30,6 +30,15 @@ const envSchema = z.object({
   SIMULATOR_ENABLED: z.string().optional().default('true'),
   SIMULATOR_INTERVAL_MS: z.coerce.number().int().min(250).max(3000).default(2500),
   WS_HEARTBEAT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
+  LLM_PROVIDER: z.enum(['gemini', 'groq', 'openai', 'mock']).optional(),
+  LLM_API_KEY: z.string().optional().default(''),
+  GEMINI_API_KEY: z.string().optional().default(''),
+  GROQ_API_KEY: z.string().optional().default(''),
+  LLM_MODEL: z.string().optional().default(''),
+  LLM_BASE_URL: z.string().optional().default(''),
+  LLM_TIMEOUT_MS: z.coerce.number().int().min(500).max(30000).default(5000),
+  CHAT_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(100).default(5),
+  CHAT_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
   JWT_SECRET: z
     .string({ error: 'JWT_SECRET is required' })
     .min(16, { error: 'JWT_SECRET must be at least 16 characters long' }),
@@ -54,10 +63,35 @@ if (!parsed.success) {
 
 const data = parsed.data;
 
+const resolvedApiKey = (data.LLM_API_KEY || data.GROQ_API_KEY || data.GEMINI_API_KEY || '').trim();
+
+function detectLlmProvider() {
+  if (data.LLM_PROVIDER) return data.LLM_PROVIDER;
+  if (data.GROQ_API_KEY?.trim()) return 'groq';
+  if (data.GEMINI_API_KEY?.trim()) return 'gemini';
+  if (resolvedApiKey.startsWith('gsk_')) return 'groq';
+  if (resolvedApiKey.startsWith('AIza')) return 'gemini';
+  if (resolvedApiKey) return 'openai';
+  return 'mock';
+}
+
+const DEFAULT_LLM_MODELS = {
+  gemini: 'gemini-2.5-flash-lite',
+  groq: 'qwen/qwen3.8-27b',
+  openai: 'gpt-4o-mini',
+  mock: 'mock-deterministic',
+};
+
+const resolvedProvider = detectLlmProvider();
+
 export const env = {
   ...data,
   REDIS_URL: data.REDIS_URL.trim(),
   SIMULATOR_ENABLED: data.SIMULATOR_ENABLED.toLowerCase() === 'true',
+  LLM_PROVIDER: resolvedProvider,
+  LLM_API_KEY: resolvedApiKey,
+  LLM_MODEL: data.LLM_MODEL.trim() || DEFAULT_LLM_MODELS[resolvedProvider],
+  LLM_BASE_URL: data.LLM_BASE_URL.trim(),
   CORS_ORIGINS: data.CORS_ORIGIN.split(',')
     .map((origin) => origin.trim())
     .filter(Boolean),

@@ -5,6 +5,7 @@ import { disconnectPrisma, prisma } from '../src/config/prisma.js';
 import { createServerContext } from '../src/httpServer.js';
 import { signToken } from '../src/services/authService.js';
 import { onBallCommitted } from '../src/services/ballService.js';
+import { createLlmService } from '../src/services/llmService.js';
 
 const testPrefix = `m2-ws-${Date.now()}`;
 const createdUserIds = [];
@@ -58,7 +59,11 @@ function waitForBallCount(ws, received, targetCount, timeoutMs = 5000) {
 beforeAll(async () => {
   await prisma.$connect();
 
-  ctx = createServerContext({ startSimulator: false, redisUrl: '' });
+  ctx = createServerContext({
+    startSimulator: false,
+    redisUrl: '',
+    llmService: createLlmService({ provider: 'mock' }),
+  });
   await new Promise((resolve) => ctx.server.listen(0, '127.0.0.1', resolve));
   port = ctx.server.address().port;
 

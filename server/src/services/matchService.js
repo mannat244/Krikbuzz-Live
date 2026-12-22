@@ -13,6 +13,9 @@ export async function listMatches() {
       balls: {
         orderBy: { seq: 'asc' },
       },
+      inningsSummaries: {
+        orderBy: { innings: 'asc' },
+      },
     },
     orderBy: { createdAt: 'asc' },
   });
@@ -25,6 +28,14 @@ export async function listMatches() {
 
   return sorted.map((match) => {
     const cycleBalls = match.balls.filter((ball) => ball.cycleNumber === match.cycleNumber);
+    const inningsSummaries = match.inningsSummaries
+      .filter((s) => s.cycleNumber === match.cycleNumber)
+      .map((s) => ({
+        innings: s.innings,
+        summary: s.summary,
+        highlights: s.highlights,
+        createdAt: s.createdAt.toISOString(),
+      }));
     const scoreboard = computeScoreboard(cycleBalls, {
       oversPerInnings: match.oversPerInnings,
       currentInnings: match.currentInnings,
@@ -49,6 +60,7 @@ export async function listMatches() {
       targetRuns: match.targetRuns,
       lastSeq: match.lastSeq,
       scoreboard,
+      inningsSummaries,
     };
   });
 }
