@@ -26,6 +26,10 @@ const envSchema = z.object({
   DATABASE_URL: z
     .string({ error: 'DATABASE_URL is required and must be a PostgreSQL connection string' })
     .min(1, { error: 'DATABASE_URL cannot be empty' }),
+  REDIS_URL: z.string().optional().default(''),
+  SIMULATOR_ENABLED: z.string().optional().default('true'),
+  SIMULATOR_INTERVAL_MS: z.coerce.number().int().min(250).max(3000).default(2500),
+  WS_HEARTBEAT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
   JWT_SECRET: z
     .string({ error: 'JWT_SECRET is required' })
     .min(16, { error: 'JWT_SECRET must be at least 16 characters long' }),
@@ -52,6 +56,8 @@ const data = parsed.data;
 
 export const env = {
   ...data,
+  REDIS_URL: data.REDIS_URL.trim(),
+  SIMULATOR_ENABLED: data.SIMULATOR_ENABLED.toLowerCase() === 'true',
   CORS_ORIGINS: data.CORS_ORIGIN.split(',')
     .map((origin) => origin.trim())
     .filter(Boolean),
