@@ -35,6 +35,9 @@ const envSchema = z.object({
   GEMINI_API_KEY: z.string().optional().default(''),
   GROQ_API_KEY: z.string().optional().default(''),
   LLM_MODEL: z.string().optional().default(''),
+  LLM_MODERATION_MODEL: z.string().optional().default(''),
+  LLM_COMMENTARY_MODEL: z.string().optional().default(''),
+  LLM_ASK_MODEL: z.string().optional().default(''),
   LLM_BASE_URL: z.string().optional().default(''),
   LLM_TIMEOUT_MS: z.coerce.number().int().min(500).max(30000).default(5000),
   CHAT_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(100).default(5),
@@ -83,6 +86,7 @@ const DEFAULT_LLM_MODELS = {
 };
 
 const resolvedProvider = detectLlmProvider();
+const resolvedModel = data.LLM_MODEL.trim() || DEFAULT_LLM_MODELS[resolvedProvider];
 
 export const env = {
   ...data,
@@ -90,9 +94,12 @@ export const env = {
   SIMULATOR_ENABLED: data.SIMULATOR_ENABLED.toLowerCase() === 'true',
   LLM_PROVIDER: resolvedProvider,
   LLM_API_KEY: resolvedApiKey,
-  LLM_MODEL: data.LLM_MODEL.trim() || DEFAULT_LLM_MODELS[resolvedProvider],
+  LLM_MODEL: resolvedModel,
+  LLM_MODERATION_MODEL: data.LLM_MODERATION_MODEL.trim() || resolvedModel,
+  LLM_COMMENTARY_MODEL: data.LLM_COMMENTARY_MODEL.trim() || resolvedModel,
+  LLM_ASK_MODEL: data.LLM_ASK_MODEL.trim() || resolvedModel,
   LLM_BASE_URL: data.LLM_BASE_URL.trim(),
   CORS_ORIGINS: data.CORS_ORIGIN.split(',')
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter(Boolean),
 };

@@ -6,11 +6,14 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
+    "build": "prisma generate",
     "db:generate": "npx prisma generate",
     "db:push": "npx prisma db push",
     "db:seed": "node prisma/seed.js",
     "verify:g1": "node scripts/verify-two-instances.js",
     "verify:ai": "node scripts/verify-ai.js",
+    "verify:contract": "node scripts/verify-contract.js",
+    "verify:live50": "node scripts/verify-live-50.js",
     "test": "vitest run"
   },
   "engines": {

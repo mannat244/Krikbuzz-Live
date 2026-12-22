@@ -16,7 +16,7 @@ async function start() {
   });
 
   await new Promise((resolve) => {
-    context.server.listen(env.PORT, resolve);
+    context.server.listen(env.PORT, '0.0.0.0', resolve);
   });
 
   console.log(`EventBus mode: ${context.eventBus.getMode()}`);

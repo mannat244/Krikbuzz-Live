@@ -1,3 +1,4 @@
+import { env } from '../config/env.js';
 import { extractJsonText } from './llmService.js';
 
 const PREFILTER_PATTERNS = [
@@ -60,6 +61,7 @@ export function createModerationService({ llmService }) {
         maxTokens: 100,
         responseFormat: 'json',
         purpose: 'moderation',
+        model: env.LLM_MODERATION_MODEL,
       });
       const parsed = JSON.parse(extractJsonText(raw));
       if (typeof parsed?.allowed === 'boolean') {

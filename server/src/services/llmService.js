@@ -212,10 +212,10 @@ export function createLlmService({
     return retryAfter;
   }
 
-  async function callOpenAiCompat({ systemPrompt, userPrompt, temperature, maxTokens, responseFormat }) {
+  async function callOpenAiCompat({ systemPrompt, userPrompt, temperature, maxTokens, responseFormat, model: modelOverride }) {
     const endpoint = baseUrl || OPENAI_COMPAT_URLS[provider] || OPENAI_COMPAT_URLS.openai;
     const body = {
-      model,
+      model: modelOverride || model,
       temperature,
       max_tokens: maxTokens,
       messages: [
@@ -264,10 +264,11 @@ export function createLlmService({
     return content.trim();
   }
 
-  async function callGemini({ systemPrompt, userPrompt, temperature, maxTokens, responseFormat }) {
+  async function callGemini({ systemPrompt, userPrompt, temperature, maxTokens, responseFormat, model: modelOverride }) {
+    const targetModel = modelOverride || model;
     const endpoint =
       baseUrl ||
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(targetModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
     const body = {
       ...(systemPrompt ? { systemInstruction: { parts: [{ text: systemPrompt }] } } : {}),
@@ -321,9 +322,10 @@ export function createLlmService({
     maxTokens = 256,
     responseFormat = 'text',
     purpose = 'general',
+    model: modelOverride,
   }) {
     if (activeGenerate) {
-      return activeGenerate({ systemPrompt, userPrompt, temperature, maxTokens, responseFormat, purpose });
+      return activeGenerate({ systemPrompt, userPrompt, temperature, maxTokens, responseFormat, purpose, model: modelOverride });
     }
 
     if (activeProvider === 'mock' || !apiKey) {
@@ -339,10 +341,10 @@ export function createLlmService({
     }
 
     if (activeProvider === 'gemini') {
-      return callGemini({ systemPrompt, userPrompt, temperature, maxTokens, responseFormat });
+      return callGemini({ systemPrompt, userPrompt, temperature, maxTokens, responseFormat, model: modelOverride });
     }
 
-    return callOpenAiCompat({ systemPrompt, userPrompt, temperature, maxTokens, responseFormat });
+    return callOpenAiCompat({ systemPrompt, userPrompt, temperature, maxTokens, responseFormat, model: modelOverride });
   }
 
   return {

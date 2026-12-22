@@ -1,3 +1,4 @@
+import { env } from '../config/env.js';
 import { prisma } from '../config/prisma.js';
 import { extractJsonText } from './llmService.js';
 import {
@@ -109,6 +110,7 @@ export function createAiMatchService({ llmService, eventBus }) {
         temperature: 0.4,
         maxTokens: 90,
         purpose: 'commentary',
+        model: env.LLM_COMMENTARY_MODEL,
       });
       commentary = sanitizeCommentary(raw);
     } catch (err) {
@@ -182,6 +184,7 @@ export function createAiMatchService({ llmService, eventBus }) {
         temperature: 0,
         maxTokens: 200,
         purpose: 'ask',
+        model: env.LLM_ASK_MODEL,
       });
     } catch (err) {
       console.warn(`[askTheMatch] LLM error: ${err.message}`);
