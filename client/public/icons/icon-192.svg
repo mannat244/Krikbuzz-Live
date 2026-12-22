@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="Krikbuzz Live">
+  <rect width="192" height="192" rx="40" fill="#0B1A16" />
+  <circle cx="96" cy="96" r="54" fill="#DC2626" />
+  <path d="M56 59c24 22 24 52 0 74" fill="none" stroke="#FEF2F2" stroke-width="5" stroke-dasharray="7 6" stroke-linecap="round" />
+  <path d="M136 59c-24 22-24 52 0 74" fill="none" stroke="#FEF2F2" stroke-width="5" stroke-dasharray="7 6" stroke-linecap="round" />
+  <circle cx="146" cy="46" r="10" fill="#10B981" />
+</svg>
