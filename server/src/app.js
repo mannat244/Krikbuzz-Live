@@ -14,11 +14,15 @@ import matchesRoutes from './routes/matches.routes.js';
 export function createApp() {
   const app = express();
 
+  // Trust first reverse proxy hop (Render / Vercel) so req.ip reflects the real client IP.
+  app.set('trust proxy', 1);
+
   app.use(helmet());
   app.use(
     cors({
       origin(origin, callback) {
-        if (!origin || env.CORS_ORIGINS.includes(origin) || env.CORS_ORIGINS.includes('*')) {
+        // Never allow wildcard "*" when credentials are enabled.
+        if (!origin || env.CORS_ORIGINS.includes(origin)) {
           callback(null, true);
           return;
         }
@@ -27,7 +31,7 @@ export function createApp() {
       credentials: true,
     })
   );
-  app.use(express.json());
+  app.use(express.json({ limit: '16kb' }));
 
   app.use('/api/health', healthRoutes);
   app.use('/api/auth', authRoutes);

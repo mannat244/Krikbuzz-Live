@@ -89,6 +89,11 @@ const DEFAULT_LLM_MODELS = {
 const resolvedProvider = detectLlmProvider();
 const resolvedModel = data.LLM_MODEL.trim() || DEFAULT_LLM_MODELS[resolvedProvider];
 
+if (data.NODE_ENV === 'production' && data.JWT_SECRET.length < 32) {
+  console.error('Environment validation failed:\n  - JWT_SECRET: must be at least 32 characters in production');
+  process.exit(1);
+}
+
 export const env = {
   ...data,
   REDIS_URL: data.REDIS_URL.trim(),

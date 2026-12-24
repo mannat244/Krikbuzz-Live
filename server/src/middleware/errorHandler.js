@@ -45,6 +45,10 @@ export function errorHandler(err, _req, res, _next) {
     statusCode = 401;
     code = 'INVALID_TOKEN';
     message = 'Invalid or expired authentication token';
+  } else if (err?.type === 'entity.too.large' || err?.status === 413) {
+    statusCode = 413;
+    code = 'PAYLOAD_TOO_LARGE';
+    message = 'Request body exceeds the 16kb limit';
   } else if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
     statusCode = 400;
     code = 'INVALID_JSON';
