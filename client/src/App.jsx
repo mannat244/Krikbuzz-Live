@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw, X } from 'lucide-react';
 import { AdminSimulateBar } from './components/AdminSimulateBar.jsx';
 import { AskMatchTab } from './components/AskMatchTab.jsx';
@@ -9,6 +9,7 @@ import { HeaderBar } from './components/HeaderBar.jsx';
 import { LiveVoiceModal } from './components/LiveVoiceModal.jsx';
 import { PredictionsTab } from './components/PredictionsTab.jsx';
 import { ScoreboardHero } from './components/ScoreboardHero.jsx';
+import { ServerWakeModal } from './components/ServerWakeModal.jsx';
 import { WicketToast } from './components/WicketToast.jsx';
 import { useAuth } from './hooks/useAuth.jsx';
 import { useMatchStream } from './hooks/useMatchStream.js';
@@ -63,6 +64,8 @@ export default function App() {
   const [desktopTab, setDesktopTab] = useState('predict');
   const [authOpen, setAuthOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
+  const [wakeDismissed, setWakeDismissed] = useState(false);
+  const [slowStart, setSlowStart] = useState(false);
   const [wicketToast, setWicketToast] = useState(null);
   const [alertsEnabled, setAlertsEnabled] = useState(() => getAlertsPreference());
   const [alertsPermission, setAlertsPermission] = useState(() => getNotificationPermission());
@@ -83,6 +86,26 @@ export default function App() {
     user,
     onLiveWicket: handleLiveWicket,
   });
+
+  // Show the wake-up dialog if Render stays asleep (offline) or initial connection stalls > 4s.
+  useEffect(() => {
+    if (stream.status === 'live') {
+      setSlowStart(false);
+      setWakeDismissed(false);
+      return;
+    }
+    if (stream.status !== 'connecting') {
+      setSlowStart(false);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setSlowStart(true);
+    }, 4000);
+    return () => clearTimeout(timer);
+  }, [stream.status]);
+
+  const showWakeModal =
+    !wakeDismissed && (stream.status === 'offline' || (stream.status === 'connecting' && slowStart));
 
   const handleToggleAlerts = useCallback(async () => {
     const currentPerm = getNotificationPermission();
@@ -344,6 +367,15 @@ export default function App() {
         onClose={closeVoice}
         matchId={matchId}
         scoreboard={stream.scoreboard}
+      />
+      <ServerWakeModal
+        isOpen={showWakeModal}
+        onAwake={() => {
+          setWakeDismissed(false);
+          setSlowStart(false);
+          stream.retrySync();
+        }}
+        onDismiss={() => setWakeDismissed(true)}
       />
       <WicketToast ball={wicketToast} onDismiss={() => setWicketToast(null)} />
     </div>
