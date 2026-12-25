@@ -1,4 +1,4 @@
-import { Bell, BellOff, LogOut, Radio, User } from 'lucide-react';
+import { Bell, BellOff, LogOut, Mic, Radio, User } from 'lucide-react';
 
 function StatusBadge({ status }) {
   const styles = {
@@ -42,6 +42,7 @@ export function HeaderBar({
   alertsEnabled,
   alertsPermission,
   onToggleAlerts,
+  onOpenVoice,
   user,
   onOpenAuth,
   onLogout,
@@ -91,6 +92,16 @@ export function HeaderBar({
 
         {/* Right actions */}
         <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenVoice}
+            aria-label="Open Live Voice Studio"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 text-[11px] font-bold text-[#047857] transition-colors hover:bg-[#D1FAE5]"
+          >
+            <Mic className="h-3 w-3" aria-hidden="true" />
+            <span className="hidden sm:inline">Live Voice</span>
+          </button>
+
           <button
             type="button"
             onClick={onToggleAlerts}

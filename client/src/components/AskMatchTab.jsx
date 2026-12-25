@@ -10,7 +10,7 @@ const STARTER_CHIPS = [
   'What is the weather at the stadium?',
 ];
 
-export function AskMatchTab({ matchId }) {
+export function AskMatchTab({ matchId, onOpenVoice }) {
   const [question, setQuestion] = useState('');
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -85,56 +85,56 @@ export function AskMatchTab({ matchId }) {
   }
 
   return (
-    <div className="flex h-[460px] flex-col overflow-hidden rounded-lg border border-[#E6E8E3] bg-white lg:h-[520px]">
+    <div className="flex h-[460px] flex-col overflow-hidden rounded-lg border border-[#E6E8E3] bg-white lg:h-full">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-[#ECEEE9] px-4 py-2.5">
+      <div className="flex items-center justify-between gap-2 border-b border-[#ECEEE9] px-4 py-2.5">
         <h2 className="text-[12px] font-bold uppercase tracking-[0.06em] text-[#0B1A16]">
           Ask the Match
         </h2>
-        {isSpeechOutputSupported && (
-          <button
-            type="button"
-            onClick={() => {
-              const next = !readAloud;
-              setReadAloud(next);
-              if (!next) stopSpeaking();
-            }}
-            aria-pressed={readAloud}
-            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
-              readAloud
-                ? 'border-[#A7F3D0] bg-[#ECFDF5] text-[#059669]'
-                : 'border-[#E6E8E3] text-[#64748B] hover:bg-[#F5F6F3]'
-            }`}
-          >
-            {readAloud ? (
-              <Volume2 className="h-3 w-3" aria-hidden="true" />
-            ) : (
-              <VolumeX className="h-3 w-3" aria-hidden="true" />
-            )}
-            Read aloud
-          </button>
-        )}
+        <div className="flex items-center gap-1.5">
+          {onOpenVoice && (
+            <button
+              type="button"
+              onClick={onOpenVoice}
+              className="inline-flex items-center gap-1 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2 py-0.5 text-[11px] font-semibold text-[#047857] transition-colors hover:bg-[#D1FAE5]"
+            >
+              <Mic className="h-3 w-3" aria-hidden="true" />
+              Live Voice
+            </button>
+          )}
+          {isSpeechOutputSupported && (
+            <button
+              type="button"
+              onClick={() => {
+                const next = !readAloud;
+                setReadAloud(next);
+                if (!next) stopSpeaking();
+              }}
+              aria-pressed={readAloud}
+              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                readAloud
+                  ? 'border-[#A7F3D0] bg-[#ECFDF5] text-[#059669]'
+                  : 'border-[#E6E8E3] text-[#64748B] hover:bg-[#F5F6F3]'
+              }`}
+            >
+              {readAloud ? (
+                <Volume2 className="h-3 w-3" aria-hidden="true" />
+              ) : (
+                <VolumeX className="h-3 w-3" aria-hidden="true" />
+              )}
+              Read aloud
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Q&A thread */}
       <div className="thin-scroll flex-1 overflow-y-auto px-4 py-3 space-y-4">
         {entries.length === 0 ? (
-          <div className="space-y-3 py-2">
+          <div className="flex h-full flex-col justify-center py-2">
             <p className="text-[13px] text-[#475569]">
               Ask anything about the live scorecard, batters, bowlers, or recent overs. Answers are strictly grounded in stored match data.
             </p>
-            <div className="flex flex-wrap gap-1.5">
-              {STARTER_CHIPS.map((chip) => (
-                <button
-                  key={chip}
-                  type="button"
-                  onClick={() => submitQuestion(chip)}
-                  className="rounded-full border border-[#E6E8E3] bg-[#F5F6F3] px-3 py-1.5 text-left text-[12px] font-medium text-[#18221F] transition-colors hover:border-[#059669] hover:bg-[#ECFDF5]"
-                >
-                  {chip}
-                </button>
-              ))}
-            </div>
           </div>
         ) : (
           <>
@@ -160,21 +160,23 @@ export function AskMatchTab({ matchId }) {
                 </div>
               </div>
             ))}
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {STARTER_CHIPS.slice(0, 2).map((chip) => (
-                <button
-                  key={chip}
-                  type="button"
-                  onClick={() => submitQuestion(chip)}
-                  className="rounded-full border border-[#E6E8E3] bg-[#F5F6F3] px-2.5 py-1 text-[11px] font-medium text-[#475569] hover:border-[#059669] hover:text-[#059669]"
-                >
-                  {chip}
-                </button>
-              ))}
-            </div>
           </>
         )}
         <div ref={endRef} />
+      </div>
+
+      {/* Starter chips docked neatly above input */}
+      <div className="flex flex-wrap gap-1.5 border-t border-[#F1F3EF] bg-[#F5F6F3]/50 px-3 py-2">
+        {(entries.length === 0 ? STARTER_CHIPS : STARTER_CHIPS.slice(0, 2)).map((chip) => (
+          <button
+            key={chip}
+            type="button"
+            onClick={() => submitQuestion(chip)}
+            className="rounded-full border border-[#E6E8E3] bg-white px-2.5 py-1 text-[11px] font-medium text-[#475569] transition-colors hover:border-[#059669] hover:bg-[#ECFDF5] hover:text-[#047857]"
+          >
+            {chip}
+          </button>
+        ))}
       </div>
 
       {/* Voice error notice */}

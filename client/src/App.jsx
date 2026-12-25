@@ -6,6 +6,7 @@ import { AuthModal } from './components/AuthModal.jsx';
 import { BallFeedTab } from './components/BallFeedTab.jsx';
 import { ChatTab } from './components/ChatTab.jsx';
 import { HeaderBar } from './components/HeaderBar.jsx';
+import { LiveVoiceModal } from './components/LiveVoiceModal.jsx';
 import { PredictionsTab } from './components/PredictionsTab.jsx';
 import { ScoreboardHero } from './components/ScoreboardHero.jsx';
 import { WicketToast } from './components/WicketToast.jsx';
@@ -61,6 +62,7 @@ export default function App() {
   const [mobileTab, setMobileTab] = useState('feed');
   const [desktopTab, setDesktopTab] = useState('predict');
   const [authOpen, setAuthOpen] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(false);
   const [wicketToast, setWicketToast] = useState(null);
   const [alertsEnabled, setAlertsEnabled] = useState(() => getAlertsPreference());
   const [alertsPermission, setAlertsPermission] = useState(() => getNotificationPermission());
@@ -112,6 +114,8 @@ export default function App() {
 
   const openAuth = useCallback(() => setAuthOpen(true), []);
   const closeAuth = useCallback(() => setAuthOpen(false), []);
+  const openVoice = useCallback(() => setVoiceOpen(true), []);
+  const closeVoice = useCallback(() => setVoiceOpen(false), []);
 
   return (
     <div className="min-h-screen bg-[#F5F6F3] text-[#18221F]">
@@ -123,6 +127,7 @@ export default function App() {
         alertsEnabled={alertsEnabled}
         alertsPermission={alertsPermission}
         onToggleAlerts={handleToggleAlerts}
+        onOpenVoice={openVoice}
         user={user}
         onOpenAuth={openAuth}
         onLogout={logout}
@@ -225,6 +230,7 @@ export default function App() {
               balls={stream.balls}
               summaries={stream.summaries}
               loading={stream.loading}
+              voiceModalOpen={voiceOpen}
             />
           )}
           {mobileTab === 'predict' && (
@@ -247,36 +253,30 @@ export default function App() {
               onMessageSent={stream.appendLocalChatMessage}
             />
           )}
-          {mobileTab === 'ask' && <AskMatchTab matchId={matchId} />}
+          {mobileTab === 'ask' && <AskMatchTab matchId={matchId} onOpenVoice={openVoice} />}
         </div>
 
         {/* Desktop 2-Column Match Centre */}
         <div className="hidden lg:grid lg:grid-cols-12 lg:gap-6">
           {/* Left Primary Column (60% -> 7/12): Live Feed + Innings Summaries */}
           <div className="lg:col-span-7">
-            <div className="mb-2.5 flex items-center justify-between">
-              <h1 className="text-[12px] font-bold uppercase tracking-[0.08em] text-[#64748B]">
-                Live Commentary
-              </h1>
-              <span className="font-mono text-[11px] text-[#94A3B8] tabular-nums">
-                {stream.balls.length} {stream.balls.length === 1 ? 'ball' : 'balls'}
-              </span>
-            </div>
+            <h1 className="sr-only">Live Commentary</h1>
             <BallFeedTab
               balls={stream.balls}
               summaries={stream.summaries}
               loading={stream.loading}
+              voiceModalOpen={voiceOpen}
             />
           </div>
 
           {/* Right Companion Rail (40% -> 5/12): Predict / Chat / Ask */}
           <aside className="lg:col-span-5">
-            <div className="sticky top-[68px] space-y-3">
+            <div className="flex flex-col space-y-3 lg:sticky lg:top-4 lg:h-[calc(100vh-11rem)]">
               <div
                 role="tablist"
                 aria-label="Match companion tabs"
                 onKeyDown={handleDesktopKeyDown}
-                className="grid grid-cols-3 rounded-lg border border-[#E6E8E3] bg-white/90 p-1 backdrop-blur-md"
+                className="grid shrink-0 grid-cols-3 rounded-lg border border-[#E6E8E3] bg-white/90 p-1 backdrop-blur-md"
               >
                 {DESKTOP_RAIL_TABS.map((tab) => {
                   const selected = desktopTab === tab.id;
@@ -309,6 +309,7 @@ export default function App() {
                 id={`desktop-panel-${desktopTab}`}
                 role="tabpanel"
                 aria-labelledby={`desktop-tab-${desktopTab}`}
+                className="min-h-0 flex-1 overflow-y-auto thin-scroll"
               >
                 {desktopTab === 'predict' && (
                   <PredictionsTab
@@ -330,7 +331,7 @@ export default function App() {
                     onMessageSent={stream.appendLocalChatMessage}
                   />
                 )}
-                {desktopTab === 'ask' && <AskMatchTab matchId={matchId} />}
+                {desktopTab === 'ask' && <AskMatchTab matchId={matchId} onOpenVoice={openVoice} />}
               </div>
             </div>
           </aside>
@@ -338,6 +339,12 @@ export default function App() {
       </main>
 
       <AuthModal isOpen={authOpen} onClose={closeAuth} />
+      <LiveVoiceModal
+        isOpen={voiceOpen}
+        onClose={closeVoice}
+        matchId={matchId}
+        scoreboard={stream.scoreboard}
+      />
       <WicketToast ball={wicketToast} onDismiss={() => setWicketToast(null)} />
     </div>
   );

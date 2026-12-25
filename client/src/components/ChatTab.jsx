@@ -74,7 +74,7 @@ export function ChatTab({
   }
 
   return (
-    <div className="flex h-[460px] flex-col overflow-hidden rounded-lg border border-[#E6E8E3] bg-white lg:h-[520px]">
+    <div className="flex h-[460px] flex-col overflow-hidden rounded-lg border border-[#E6E8E3] bg-white lg:h-full">
       {/* Chat header */}
       <div className="flex items-center justify-between border-b border-[#ECEEE9] px-4 py-2.5">
         <h2 className="text-[12px] font-bold uppercase tracking-[0.06em] text-[#0B1A16]">

@@ -67,22 +67,6 @@ export function ScoreboardHero({
       ? 'Final'
       : `${scoreboard.activeInnings === 2 ? '2nd' : '1st'} Inn`;
 
-  const statusDotClass =
-    status === 'live'
-      ? 'bg-[#10B981] animate-pulse'
-      : status === 'reconnecting'
-        ? 'bg-[#D97706]'
-        : 'bg-[#DC2626]';
-
-  const statusLabel =
-    status === 'live'
-      ? 'LIVE'
-      : status === 'reconnecting'
-        ? 'SYNCING'
-        : status === 'offline'
-          ? 'OFFLINE'
-          : 'CONNECTING';
-
   const striker = scoreboard.currentStriker;
   const bowler = scoreboard.currentBowler;
   const overBalls = scoreboard.currentOverBalls || [];
@@ -95,15 +79,11 @@ export function ScoreboardHero({
       style={{ background: 'linear-gradient(180deg, #0E231D 0%, #091612 100%)' }}
     >
       <div className="mx-auto max-w-lg px-4 pt-3 pb-3 lg:max-w-6xl lg:px-6 lg:py-4">
-        {/* Top metadata row */}
+        {/* Top metadata row (single live status pill lives in HeaderBar) */}
         <div className="flex items-center justify-between gap-2">
           <p className="truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9AB0A8]">
             {scoreboard.battingTeam} vs {scoreboard.bowlingTeam} · {inningsLabel}
           </p>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold tracking-[0.08em] text-white shrink-0">
-            <span className={`h-1.5 w-1.5 rounded-full ${statusDotClass}`} />
-            {statusLabel}
-          </span>
         </div>
 
         {/* Main score + stat block */}

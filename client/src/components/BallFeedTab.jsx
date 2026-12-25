@@ -1,5 +1,14 @@
-import { Sparkles } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Radio, Sparkles } from 'lucide-react';
 import { getBallBadge, shortPlayerName } from '../utils/scoreboard.js';
+import { cancelSpeech, speakUtterance } from '../utils/speech.js';
+
+const RADIO_MODES = ['off', 'key', 'all'];
+const RADIO_LABELS = {
+  off: 'Radio: Off',
+  key: 'Radio: Key Moments',
+  all: 'Radio: All Balls',
+};
 
 function stampStyles(variant) {
   switch (variant) {
@@ -37,7 +46,93 @@ function outcomeHeadline(ball) {
   return `${ball.totalRuns} run${ball.totalRuns === 1 ? '' : 's'}`;
 }
 
-export function BallFeedTab({ balls = [], summaries = [], loading }) {
+function isKeyMoment(ball) {
+  return (
+    Boolean(ball.isWicket) ||
+    ball.batRuns === 4 ||
+    ball.batRuns === 6 ||
+    (ball.isLegal && ball.ballInOver === 6)
+  );
+}
+
+/**
+ * Compute per-over totals and cumulative team score at the end of each completed over.
+ */
+function buildOverSummaries(balls) {
+  const chronological = [...balls].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
+  const summaryByLastSeq = new Map();
+  const innTotals = { 1: { runs: 0, wickets: 0 }, 2: { runs: 0, wickets: 0 } };
+  const overRunsMap = new Map();
+
+  for (const ball of chronological) {
+    const inn = ball.innings ?? 1;
+    const total = ball.totalRuns ?? ball.runs ?? (ball.batRuns ?? 0) + (ball.extraRuns ?? 0);
+    innTotals[inn].runs += total;
+    if (ball.isWicket) innTotals[inn].wickets = Math.min(10, innTotals[inn].wickets + 1);
+
+    const overKey = `${inn}-${ball.over}`;
+    const prevOverRuns = overRunsMap.get(overKey) || 0;
+    const nextOverRuns = prevOverRuns + total;
+    overRunsMap.set(overKey, nextOverRuns);
+
+    if (ball.isLegal && ball.ballInOver === 6) {
+      summaryByLastSeq.set(ball.seq, {
+        over: ball.over,
+        overRuns: nextOverRuns,
+        team: ball.battingTeam || 'IND',
+        runs: innTotals[inn].runs,
+        wickets: innTotals[inn].wickets,
+      });
+    }
+  }
+
+  return summaryByLastSeq;
+}
+
+export function BallFeedTab({ balls = [], summaries = [], loading, voiceModalOpen = false }) {
+  const [radioMode, setRadioMode] = useState('off'); // off | key | all
+  const lastSpokenSeqRef = useRef(0);
+
+  const cycleRadioMode = () => {
+    setRadioMode((prev) => {
+      const next = RADIO_MODES[(RADIO_MODES.indexOf(prev) + 1) % RADIO_MODES.length];
+      if (next === 'off') {
+        cancelSpeech();
+      } else if (balls.length > 0) {
+        // Start from current latest ball so turning on Radio doesn't blast historical balls.
+        lastSpokenSeqRef.current = Math.max(...balls.map((b) => b.seq ?? 0));
+      }
+      return next;
+    });
+  };
+
+  // Auto-pause Radio Mode whenever Live Voice Studio is open.
+  useEffect(() => {
+    if (voiceModalOpen) {
+      cancelSpeech();
+    }
+  }, [voiceModalOpen]);
+
+  // Zero-token live radio commentary reading already-received feed text aloud.
+  useEffect(() => {
+    if (radioMode === 'off' || voiceModalOpen || balls.length === 0) return;
+
+    const latest = [...balls].sort((a, b) => (b.seq ?? 0) - (a.seq ?? 0))[0];
+    if (!latest || (latest.seq ?? 0) <= lastSpokenSeqRef.current) return;
+    if (!latest.commentary) return;
+    if (radioMode === 'key' && !isKeyMoment(latest)) {
+      lastSpokenSeqRef.current = latest.seq;
+      return;
+    }
+
+    lastSpokenSeqRef.current = latest.seq;
+    speakUtterance(latest.commentary, { lang: 'en-IN', rate: 1.04 });
+  }, [balls, radioMode, voiceModalOpen]);
+
+  useEffect(() => () => cancelSpeech(), []);
+
+  const overSummaryBySeq = useMemo(() => buildOverSummaries(balls), [balls]);
+
   if (loading && balls.length === 0) {
     return (
       <div className="rounded-lg border border-[#E6E8E3] bg-white divide-y divide-[#ECEEE9]">
@@ -61,6 +156,31 @@ export function BallFeedTab({ balls = [], summaries = [], loading }) {
 
   return (
     <div className="space-y-3">
+      {/* Feed Header Bar with Radio Mode toggle */}
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-mono text-[11px] font-medium text-[#64748B] tabular-nums">
+          {balls.length} {balls.length === 1 ? 'ball' : 'balls'}
+        </span>
+
+        <button
+          type="button"
+          onClick={cycleRadioMode}
+          aria-pressed={radioMode !== 'off'}
+          title="Cycle zero-token browser speech radio commentary"
+          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+            radioMode !== 'off'
+              ? 'border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]'
+              : 'border-[#E6E8E3] bg-white text-[#475569] hover:bg-[#F5F6F3]'
+          }`}
+        >
+          <Radio
+            className={`h-3 w-3 ${radioMode !== 'off' ? 'text-[#059669] animate-pulse' : 'text-[#64748B]'}`}
+            aria-hidden="true"
+          />
+          {RADIO_LABELS[radioMode]}
+        </button>
+      </div>
+
       {/* G2: Innings Summaries with 3 highlights */}
       {summaries.length > 0 &&
         summaries.map((item) => (
@@ -102,59 +222,73 @@ export function BallFeedTab({ balls = [], summaries = [], loading }) {
         >
           {orderedBalls.map((ball, idx) => {
             const badge = getBallBadge(ball);
-            return (
-              <article
-                key={ball.seq}
-                className={`flex gap-3 px-3.5 py-3 transition-colors ${rowHighlight(badge.variant)} ${idx === 0 ? 'animate-ball-enter' : ''}`}
-              >
-                {/* Left fixed 44px column: over marker + outcome stamp */}
-                <div className="flex w-11 shrink-0 flex-col items-center gap-1 pt-0.5">
-                  <span className="font-mono text-[11px] font-semibold text-[#64748B] tabular-nums">
-                    {ball.over}.{ball.ballInOver}
-                  </span>
-                  <span
-                    className={`inline-flex h-8 min-w-8 items-center justify-center rounded-full px-1 font-mono text-[12px] font-extrabold tabular-nums ${stampStyles(badge.variant)}`}
-                  >
-                    {badge.label}
-                  </span>
-                </div>
+            const overEnd = overSummaryBySeq.get(ball.seq);
 
-                {/* Right commentary content */}
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="truncate text-[13px] font-bold text-[#0B1A16]">
-                      {shortPlayerName(ball.bowler)} to {shortPlayerName(ball.batter)} ·{' '}
-                      <span
-                        className={
-                          badge.variant === 'wicket'
-                            ? 'text-[#DC2626]'
-                            : badge.variant === 'six'
-                              ? 'text-[#D97706]'
-                              : badge.variant === 'four'
-                                ? 'text-[#1D4ED8]'
-                                : 'text-[#475569]'
-                        }
-                      >
-                        {outcomeHeadline(ball)}
-                      </span>
-                    </p>
-                    <span className="font-mono text-[10px] text-[#94A3B8] shrink-0 tabular-nums">
-                      #{ball.seq}
+            return (
+              <div key={ball.seq}>
+                {overEnd && (
+                  <div className="flex items-center justify-between border-b border-[#ECEEE9] bg-[#F5F6F3] px-3.5 py-1.5 text-[11px] font-semibold text-[#475569] tabular-nums">
+                    <span>
+                      End of Over {overEnd.over} · {overEnd.overRuns} run{overEnd.overRuns === 1 ? '' : 's'}
+                    </span>
+                    <span className="font-mono text-[#0B1A16]">
+                      {overEnd.team} {overEnd.runs}/{overEnd.wickets}
+                    </span>
+                  </div>
+                )}
+
+                <article
+                  className={`flex gap-3 px-3.5 py-3 transition-colors ${rowHighlight(badge.variant)} ${idx === 0 ? 'animate-ball-enter' : ''}`}
+                >
+                  {/* Left fixed 44px column: over marker + outcome stamp */}
+                  <div className="flex w-11 shrink-0 flex-col items-center gap-1 pt-0.5">
+                    <span className="font-mono text-[11px] font-semibold text-[#64748B] tabular-nums">
+                      {ball.over}.{ball.ballInOver}
+                    </span>
+                    <span
+                      className={`inline-flex h-8 min-w-8 items-center justify-center rounded-full px-1 font-mono text-[12px] font-extrabold tabular-nums ${stampStyles(badge.variant)}`}
+                    >
+                      {badge.label}
                     </span>
                   </div>
 
-                  {ball.commentary ? (
-                    <p className="mt-1 text-[14px] leading-[1.45] text-[#18221F]">
-                      {ball.commentary}
-                    </p>
-                  ) : (
-                    <div
-                      className="mt-1.5 h-3.5 w-4/5 animate-pulse rounded bg-[#ECEEE9]"
-                      aria-label="Generating commentary"
-                    />
-                  )}
-                </div>
-              </article>
+                  {/* Right commentary content */}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="truncate text-[13px] font-bold text-[#0B1A16]">
+                        {shortPlayerName(ball.bowler)} to {shortPlayerName(ball.batter)} ·{' '}
+                        <span
+                          className={
+                            badge.variant === 'wicket'
+                              ? 'text-[#DC2626]'
+                              : badge.variant === 'six'
+                                ? 'text-[#D97706]'
+                                : badge.variant === 'four'
+                                  ? 'text-[#1D4ED8]'
+                                  : 'text-[#475569]'
+                          }
+                        >
+                          {outcomeHeadline(ball)}
+                        </span>
+                      </p>
+                      <span className="font-mono text-[10px] text-[#94A3B8] shrink-0 tabular-nums">
+                        #{ball.seq}
+                      </span>
+                    </div>
+
+                    {ball.commentary ? (
+                      <p className="mt-1 text-[14px] leading-[1.45] text-[#18221F]">
+                        {ball.commentary}
+                      </p>
+                    ) : (
+                      <div
+                        className="mt-1.5 h-3.5 w-4/5 animate-pulse rounded bg-[#ECEEE9]"
+                        aria-label="Generating commentary"
+                      />
+                    )}
+                  </div>
+                </article>
+              </div>
             );
           })}
         </div>
