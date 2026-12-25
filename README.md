@@ -4,9 +4,10 @@
 
 ## Live Links
 
-- **Frontend (Vercel):** `https://<your-vercel-domain>.vercel.app` *(update after deploy)*
-- **Backend API (Render):** `https://<your-render-service>.onrender.com` *(update after deploy)*
-- **WebSocket Stream:** `wss://<your-render-service>.onrender.com/ws?matchId=demo` *(update after deploy)*
+- **Frontend (Vercel):** https://client-six-peach-50.vercel.app
+- **Backend API (Render):** https://krikbuzz-live-dz77.onrender.com
+- **Health Check:** https://krikbuzz-live-dz77.onrender.com/api/health
+- **WebSocket Stream:** `wss://krikbuzz-live-dz77.onrender.com/ws?matchId=demo`
 
 ## Architecture
 
